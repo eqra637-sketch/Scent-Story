@@ -1,0 +1,6 @@
+{
+  "name": "SCENT STORY",
+  "description": "Every Fragrance Tells a Story. Luxury Pakistani perfume house offering signature Men's, Women's, and Unisex Eau de Parfum fragrances with nationwide Cash on Delivery across Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

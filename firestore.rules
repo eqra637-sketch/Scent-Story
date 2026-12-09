@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'category', 'description', 'price', 'volume', 'imageUrl', 'stock', 'featured', 'active']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'category', 'description', 'price', 'volume', 'fragranceNotes', 'imageUrl', 'stock', 'featured', 'active', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 &&
+        data.category in ["Men's Perfumes", "Women's Perfumes", "Unisex Perfumes"] &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1000 &&
+        data.price is number && data.price >= 100 && data.price <= 250000 &&
+        data.volume is string && data.volume.size() >= 2 && data.volume.size() <= 30 &&
+        data.imageUrl is string && data.imageUrl.size() <= 500 &&
+        data.stock is int && data.stock >= 0 && data.stock <= 10000 &&
+        data.featured is bool &&
+        data.active is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderId', 'customerName', 'phone', 'address', 'city', 'items', 'subtotal', 'deliveryCharges', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus']) &&
+        data.keys().hasOnly(['orderId', 'userId', 'customerName', 'phone', 'email', 'address', 'city', 'notes', 'items', 'subtotal', 'deliveryCharges', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt']) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20 &&
+        data.address is string && data.address.size() >= 8 && data.address.size() <= 300 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 25 &&
+        data.subtotal is number && data.subtotal > 0 &&
+        data.deliveryCharges is number && data.deliveryCharges >= 0 &&
+        data.total is number && data.total == data.subtotal + data.deliveryCharges &&
+        data.paymentMethod in ['COD', 'Bank Transfer'] &&
+        data.paymentStatus in ['Unpaid', 'Awaiting Verification', 'Paid'] &&
+        data.orderStatus in ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      // Production orders should be written by a verified server endpoint that computes totals from authoritative product prices.
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().orderStatus == 'Pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'paymentStatus', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /customers/{customerId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+        incoming().keys().hasAll(['uid', 'email', 'role']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'customer';
+      allow update: if isAdmin() && isValidId(userId);
+      allow delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get, list: if true;
+      allow write: if isAdmin() && isValidId(settingId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isValidId(reviewId) &&
+        incoming().keys().hasAll(['id', 'authorName', 'city', 'productName', 'rating', 'comment']) &&
+        incoming().keys().hasOnly(['id', 'authorName', 'city', 'productName', 'rating', 'comment', 'verified', 'createdAt']) &&
+        incoming().authorName is string && incoming().authorName.size() >= 2 && incoming().authorName.size() <= 60 &&
+        incoming().comment is string && incoming().comment.size() >= 10 && incoming().comment.size() <= 500 &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().verified == false;
+      allow update, delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    match /newsletterSubscribers/{subscriberId} {
+      allow create: if isValidId(subscriberId) &&
+        incoming().keys().hasAll(['id', 'email']) &&
+        incoming().keys().hasOnly(['id', 'email', 'createdAt']) &&
+        incoming().email is string && incoming().email.size() <= 120;
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+    }
+  }
+}

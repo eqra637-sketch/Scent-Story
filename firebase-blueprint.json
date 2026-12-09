@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "SCENT STORY perfume catalog item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "category": { "type": "string", "enum": ["Men's Perfumes", "Women's Perfumes", "Unisex Perfumes"] },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "price": { "type": "number" },
+        "volume": { "type": "string", "maxLength": 30 },
+        "fragranceNotes": { "type": "object" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "stock": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "category", "description", "price", "volume", "imageUrl", "stock", "featured", "active"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer perfume order with Pakistan delivery details",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "deliveryCharges": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["COD", "Bank Transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Awaiting Verification", "Paid"] },
+        "orderStatus": { "type": "string", "enum": ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerName", "phone", "address", "city", "items", "subtotal", "deliveryCharges", "total", "paymentMethod", "paymentStatus", "orderStatus"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Aggregated customer profile (PII restricted to admins)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 300 },
+        "totalOrders": { "type": "number" },
+        "totalSpent": { "type": "number" }
+      },
+      "required": ["id", "name", "phone", "city", "totalOrders", "totalSpent"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile with server-controlled role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["customer", "admin"] }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Storefront hero, branding, delivery fees, and contact configuration",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "announcementText": { "type": "string", "maxLength": 180 },
+        "heroHeading": { "type": "string", "maxLength": 120 },
+        "heroSubheading": { "type": "string", "maxLength": 320 },
+        "heroBannerUrl": { "type": "string", "maxLength": 500 },
+        "contactNumber": { "type": "string", "maxLength": 30 },
+        "deliveryCharges": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" }
+      },
+      "required": ["brandName", "tagline", "heroHeading", "contactNumber", "deliveryCharges"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer fragrance review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "verified": { "type": "boolean" }
+      },
+      "required": ["id", "authorName", "city", "productName", "rating", "comment"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Newsletter email subscriber",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "email"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable active perfumes; admin-only writes"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Orders scoped to owner userId or verified admins"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer PII directory restricted exclusively to administrators"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User records with immutable privilege fields for non-admins"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Settings" },
+      "description": "Publicly readable site settings; admin-only writes"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Publicly readable customer reviews; authenticated creation and admin moderation"
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Create-only public newsletter signup; admin-only reads"
+    }
+  }
+}
